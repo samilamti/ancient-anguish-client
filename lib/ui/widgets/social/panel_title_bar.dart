@@ -12,6 +12,9 @@ class PanelTitleBar extends StatelessWidget {
   final VoidCallback? onClear;
   final VoidCallback? onDock;
   final VoidCallback? onUndock;
+
+  /// Tooltip of the dock button; Katas dock into the pane, not to a side.
+  final String dockTooltip;
   final VoidCallback? onCombineTabs;
   final VoidCallback? onSeparateTabs;
   final VoidCallback? onCycleTimestampMode;
@@ -32,6 +35,7 @@ class PanelTitleBar extends StatelessWidget {
     this.onClear,
     this.onDock,
     this.onUndock,
+    this.dockTooltip = 'Dock to side',
     this.onCombineTabs,
     this.onSeparateTabs,
     this.onCycleTimestampMode,
@@ -133,7 +137,7 @@ class PanelTitleBar extends StatelessWidget {
             else if (!isDocked && onDock != null)
               _TitleButton(
                 icon: Icons.push_pin_outlined,
-                tooltip: 'Dock to side',
+                tooltip: dockTooltip,
                 onPressed: onDock!,
               ),
 

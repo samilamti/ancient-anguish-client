@@ -8,6 +8,7 @@ import '../models/battle_filter_mode.dart';
 import '../models/line_spacing.dart';
 import '../models/quick_command.dart';
 import '../models/timestamp_mode.dart';
+import '../services/kata/kata_engine.dart' show KataSection;
 import '../services/logging/log_service.dart';
 import 'storage_provider.dart';
 
@@ -50,7 +51,10 @@ class AppSettings {
   final List<String> autoHuntTargets; // Auto Hunt: creatures to kill (local only)
   final List<String> autoHuntAvoid; // Auto Hunt: creatures to walk away from
   final int autoHuntStepSeconds; // Auto Hunt: pause between rooms
-  final List<String> kataSlots; // Katas: 10 combat actions, one per second (local only)
+  final List<String> kataSlots; // Katas: 10 Battle actions, one per second, looping (local only)
+  final List<String> kataStartSlots; // Katas: Start of Battle, run once
+  final List<String> kataEndSlots; // Katas: End of Battle, run once
+  final bool kataDocked; // Katas window lives as a tab in the Social Windows pane
 
   /// Auto Hunt's starting avoid list.
   static const List<String> defaultAutoHuntAvoid = ['hill giant'];
@@ -114,12 +118,19 @@ class AppSettings {
     this.autoHuntAvoid = defaultAutoHuntAvoid,
     this.autoHuntStepSeconds = 6,
     this.kataSlots = emptyKata,
+    this.kataStartSlots = emptyKataOnce,
+    this.kataEndSlots = emptyKataOnce,
+    this.kataDocked = false,
   });
 
-  /// Number of Kata slots (one action per second of a fight).
+  /// Number of Battle slots (one action per second of a fight).
   static const int kataSlotCount = 10;
 
+  /// Number of Start of Battle and of End of Battle slots.
+  static const int kataOnceSlotCount = 5;
+
   static const List<String> emptyKata = ['', '', '', '', '', '', '', '', '', ''];
+  static const List<String> emptyKataOnce = ['', '', '', '', ''];
 
   /// Number of action-bar slots (keys 1…9, 0).
   static const int actionBarSlots = 10;
@@ -165,6 +176,9 @@ class AppSettings {
     List<String>? autoHuntAvoid,
     int? autoHuntStepSeconds,
     List<String>? kataSlots,
+    List<String>? kataStartSlots,
+    List<String>? kataEndSlots,
+    bool? kataDocked,
   }) {
     return AppSettings(
       fontSize: fontSize ?? this.fontSize,
@@ -209,6 +223,9 @@ class AppSettings {
       autoHuntAvoid: autoHuntAvoid ?? this.autoHuntAvoid,
       autoHuntStepSeconds: autoHuntStepSeconds ?? this.autoHuntStepSeconds,
       kataSlots: kataSlots ?? this.kataSlots,
+      kataStartSlots: kataStartSlots ?? this.kataStartSlots,
+      kataEndSlots: kataEndSlots ?? this.kataEndSlots,
+      kataDocked: kataDocked ?? this.kataDocked,
     );
   }
 
@@ -252,6 +269,9 @@ class AppSettings {
         'autoHuntAvoid': autoHuntAvoid,
         'autoHuntStepSeconds': autoHuntStepSeconds,
         'kataSlots': kataSlots,
+        'kataStartSlots': kataStartSlots,
+        'kataEndSlots': kataEndSlots,
+        'kataDocked': kataDocked,
       };
 
   /// Deserializes settings from JSON, with defaults for missing fields.
@@ -322,18 +342,29 @@ class AppSettings {
           : defaultAutoHuntAvoid,
       autoHuntStepSeconds:
           (json['autoHuntStepSeconds'] as num?)?.toInt().clamp(2, 60) ?? 6,
-      kataSlots: _kataFromJson(json['kataSlots']),
+      kataSlots: _kataFromJson(json['kataSlots'], kataSlotCount),
+      kataStartSlots: _kataFromJson(json['kataStartSlots'], kataOnceSlotCount),
+      kataEndSlots: _kataFromJson(json['kataEndSlots'], kataOnceSlotCount),
+      kataDocked: json['kataDocked'] as bool? ?? false,
     );
   }
 
-  /// Reads the Kata back as exactly [kataSlotCount] strings.
-  static List<String> _kataFromJson(Object? raw) {
-    if (raw is! List) return emptyKata;
+  /// Reads a Kata section back as exactly [count] strings.
+  static List<String> _kataFromJson(Object? raw, int count) {
     return List<String>.unmodifiable([
-      for (var i = 0; i < kataSlotCount; i++)
-        i < raw.length && raw[i] is String ? (raw[i] as String).trim() : '',
+      for (var i = 0; i < count; i++)
+        raw is List && i < raw.length && raw[i] is String
+            ? (raw[i] as String).trim()
+            : '',
     ]);
   }
+
+  /// The saved slots of one Kata section.
+  List<String> kataSection(KataSection section) => switch (section) {
+        KataSection.start => kataStartSlots,
+        KataSection.battle => kataSlots,
+        KataSection.end => kataEndSlots,
+      };
 
   /// Reads a slot list back as exactly [actionBarSlots] entries.
   static List<String?> _actionBarFromJson(Object? raw) {
@@ -617,13 +648,25 @@ class SettingsNotifier extends Notifier<AppSettings> {
   }
 
   /// One Kata slot; an empty string leaves that second idle.
-  void setKataSlot(int index, String command) {
-    if (index < 0 || index >= AppSettings.kataSlotCount) return;
+  void setKataSlot(int index, String command,
+      {KataSection section = KataSection.battle}) {
+    final current = state.kataSection(section);
+    if (index < 0 || index >= current.length) return;
     final trimmed = command.trim();
-    if (state.kataSlots[index] == trimmed) return;
-    final slots = [...state.kataSlots];
-    slots[index] = trimmed;
-    state = state.copyWith(kataSlots: List.unmodifiable(slots));
+    if (current[index] == trimmed) return;
+    final slots = List<String>.unmodifiable([...current]..[index] = trimmed);
+    state = switch (section) {
+      KataSection.start => state.copyWith(kataStartSlots: slots),
+      KataSection.battle => state.copyWith(kataSlots: slots),
+      KataSection.end => state.copyWith(kataEndSlots: slots),
+    };
+    _saveSettings();
+  }
+
+  /// Whether the Katas window lives as a tab in the Social Windows pane.
+  void setKataDocked(bool docked) {
+    if (state.kataDocked == docked) return;
+    state = state.copyWith(kataDocked: docked);
     _saveSettings();
   }
 

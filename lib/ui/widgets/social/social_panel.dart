@@ -5,11 +5,14 @@ import '../../../models/achievement.dart';
 import '../../../models/social_panel_state.dart';
 import '../../../models/timestamp_mode.dart';
 import '../../../providers/achievements_provider.dart';
+import '../../../providers/kata_provider.dart';
+import '../../../providers/local_features_provider.dart';
 import '../../../providers/notes_content_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/social_input_focus_provider.dart';
 import '../../../providers/social_message_provider.dart';
 import '../../../providers/social_panel_provider.dart';
+import '../kata/kata_window.dart';
 import 'panel_title_bar.dart';
 import 'social_input_bar.dart';
 import 'social_message_list.dart';
@@ -276,18 +279,25 @@ class _SocialPanelState extends ConsumerState<SocialPanel> {
     if (widget.panelType == SocialPanelType.notes) return false;
     if (widget.panelType == SocialPanelType.tabbed) {
       final tab = _activeTab(panelState);
-      return tab != 3 && tab != 4;
+      return tab < 3;
     }
     return true;
   }
 
   /// The tab the tabbed view shows. Falls back to Chat when the Achievements
-  /// tab is active but has since been switched off in settings.
+  /// or Katas tab is active but has since gone from the pane.
   int _activeTab(SocialWindowsState panelState) {
     final tab = panelState.activeTab;
     if (tab == 4 && !ref.read(settingsProvider).achievementsEnabled) return 0;
-    return tab.clamp(0, 4);
+    if (tab == SocialWindowsState.kataTab && !_katasDocked()) return 0;
+    return tab.clamp(0, SocialWindowsState.kataTab);
   }
+
+  /// Katas are docked into this pane (and the local features marker is
+  /// present, without which Katas don't exist at all).
+  bool _katasDocked() =>
+      ref.watch(settingsProvider.select((s) => s.kataDocked)) &&
+      (ref.watch(localFeaturesAvailableProvider).value ?? false);
 
   IconData _timestampIcon(TimestampMode mode) {
     return switch (mode) {
@@ -476,7 +486,7 @@ class _SocialPanelState extends ConsumerState<SocialPanel> {
     TimestampMode timestampMode,
     bool showTimestampToggle,
   ) {
-    final titles = ['Chat', 'Tells', 'Party', 'Notes', 'Achievements'];
+    final titles = ['Chat', 'Tells', 'Party', 'Notes', 'Achievements', 'Katas'];
     return PanelTitleBar(
       title: titles[_activeTab(panelState)],
       isDocked: panelState.chatPanel.isDocked,
@@ -553,6 +563,14 @@ class _SocialPanelState extends ConsumerState<SocialPanel> {
               onTap: () =>
                   ref.read(socialPanelProvider.notifier).setActiveTab(4),
             ),
+          if (_katasDocked())
+            _TabButton(
+              label: '🥋 Katas',
+              active: panelState.activeTab == SocialWindowsState.kataTab,
+              onTap: () => ref
+                  .read(socialPanelProvider.notifier)
+                  .setActiveTab(SocialWindowsState.kataTab),
+            ),
         ],
       ),
     );
@@ -575,6 +593,11 @@ class _SocialPanelState extends ConsumerState<SocialPanel> {
       }
       if (tab == 4) {
         return const _AchievementsBody();
+      }
+      if (tab == SocialWindowsState.kataTab) {
+        return KataPanelBody(
+          onPopOut: () => ref.read(kataWindowProvider.notifier).undock(),
+        );
       }
       final idx = tab.clamp(0, 2);
       final type = _tabListTypes[idx];
@@ -601,7 +624,7 @@ class _SocialPanelState extends ConsumerState<SocialPanel> {
     }
     if (widget.panelType == SocialPanelType.tabbed) {
       final tab = _activeTab(panelState);
-      if (tab == 3 || tab == 4) {
+      if (tab >= 3) {
         return const SizedBox.shrink();
       }
       final idx = tab.clamp(0, 2);

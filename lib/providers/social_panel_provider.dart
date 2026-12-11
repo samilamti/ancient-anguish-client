@@ -219,6 +219,12 @@ class SocialPanelNotifier extends Notifier<SocialWindowsState> {
     );
   }
 
+  /// Shows the combined pane with [index] selected, e.g. the Katas tab.
+  void showTab(int index) {
+    combineIntoTabs();
+    setActiveTab(index);
+  }
+
   void separateFromTabs() {
     state = state.copyWith(tabMode: PanelTabMode.separate);
   }

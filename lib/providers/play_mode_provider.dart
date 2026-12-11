@@ -80,6 +80,19 @@ class PlayStripFlashNotifier extends Notifier<int> {
   void flash() => state++;
 }
 
+/// Bumped by H in play mode: the input bar opens its Command History
+/// sheet (the one behind its History button). The value is only a deduper.
+final commandHistoryRequestProvider =
+    NotifierProvider<CommandHistoryRequestNotifier, int>(
+        CommandHistoryRequestNotifier.new);
+
+class CommandHistoryRequestNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void request() => state++;
+}
+
 /// One play-mode key press that sent something, for the key overlay.
 class PlayKeyPress {
   /// The key as printed on the keyboard: `W`, `1`, `T`.

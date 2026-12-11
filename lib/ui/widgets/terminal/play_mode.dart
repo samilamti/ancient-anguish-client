@@ -179,6 +179,7 @@ class _PlayModeKeysState extends ConsumerState<PlayModeKeys> {
         key == LogicalKeyboardKey.tab ||
         key == LogicalKeyboardKey.keyX ||
         key == LogicalKeyboardKey.keyT ||
+        key == LogicalKeyboardKey.keyH ||
         key == LogicalKeyboardKey.escape ||
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter;
@@ -210,6 +211,11 @@ class _PlayModeKeysState extends ConsumerState<PlayModeKeys> {
     // T kills the target; Shift+T ignores it, like X.
     if (key == LogicalKeyboardKey.keyT) {
       keys.isShiftPressed ? _ignoreTarget() : _killTarget();
+      return KeyEventResult.handled;
+    }
+    // H opens Command History; picking a command there sends it.
+    if (key == LogicalKeyboardKey.keyH) {
+      ref.read(commandHistoryRequestProvider.notifier).request();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape) {
@@ -254,7 +260,8 @@ class PlayModeStrip extends ConsumerStatefulWidget {
   static const green = Color(0xFF4CAF50);
 
   static const text =
-      'PLAY · WASD move · 1–0 bar · Tab target · T kill · Enter to type';
+      'PLAY · WASD move · 1–0 bar · Tab target · T kill · H history · '
+      'Enter to type';
 
   @override
   ConsumerState<PlayModeStrip> createState() => _PlayModeStripState();

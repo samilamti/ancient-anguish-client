@@ -238,6 +238,25 @@ void main() {
     expect(service.sent, isEmpty);
   });
 
+  testWidgets('H opens Command History; a pick is sent, play mode stays',
+      (tester) async {
+    final container = await pumpPlay(tester);
+    container.read(commandHistoryProvider.notifier).add('smile');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+    await tester.pumpAndSettle();
+    expect(find.text('smile'), findsOneWidget);
+    expect(service.sent, isEmpty);
+
+    await tester.tap(find.text('smile'));
+    await tester.pumpAndSettle();
+    expect(service.sent, ['smile']);
+    expect(container.read(playModeProvider), PlayMode.play);
+    expect(find.text(PlayModeStrip.text), findsOneWidget);
+    expect(container.read(playModeFocusProvider).hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    expect(service.sent, ['smile', 'north']);
+  });
+
   testWidgets('other letters send nothing', (tester) async {
     await pumpPlay(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);

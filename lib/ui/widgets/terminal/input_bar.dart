@@ -168,7 +168,9 @@ class _InputBarState extends ConsumerState<InputBar> {
     if (_shouldHideKeyboard(settings)) {
       _focusNode.unfocus();
       SystemChannels.textInput.invokeMethod('TextInput.hide');
-    } else {
+    } else if (ref.read(playModeProvider) != PlayMode.play) {
+      // In play mode with the input closed (a pick from Command History
+      // via H), the play-mode keys keep focus.
       _focusNode.requestFocus();
     }
   }
@@ -489,6 +491,10 @@ class _InputBarState extends ConsumerState<InputBar> {
     // field back, focused. Leaving play mode focuses it too, so typing
     // carries on straight away.
     final playMode = isMobile ? PlayMode.off : ref.watch(playModeProvider);
+    // H in play mode: open Command History, as the History button does.
+    ref.listen<int>(commandHistoryRequestProvider, (_, _) {
+      if (mounted) _showHistorySheet();
+    });
     ref.listen<PlayMode>(playModeProvider, (prev, next) {
       final left = next == PlayMode.off && prev != null && prev.isOn;
       if (next != PlayMode.input && !left) return;

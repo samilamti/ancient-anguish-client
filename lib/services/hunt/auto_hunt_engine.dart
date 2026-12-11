@@ -400,10 +400,15 @@ class AutoHuntEngine {
   }
 
   /// A line announcing something in the room, as opposed to description
-  /// prose that might merely mention a spider.
+  /// prose that might merely mention a spider. A corpse is never a
+  /// creature: `The corpse of Fox.` neither matches the target `fox` nor
+  /// sets off an avoid entry.
   static bool _isPresenceLine(String line) {
     final t = line.trim();
+    if (_corpse.hasMatch(t)) return false;
     return RoomLineClassifier.npcKeywordIn(t) != null ||
         RoomLineClassifier.npcLinePattern.hasMatch(t);
   }
+
+  static final _corpse = RegExp(r'\bcorpses?\b', caseSensitive: false);
 }

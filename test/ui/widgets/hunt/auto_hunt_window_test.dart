@@ -1,4 +1,8 @@
+import 'package:ancient_anguish_client/models/social_panel_state.dart';
 import 'package:ancient_anguish_client/providers/auto_hunt_provider.dart';
+import 'package:ancient_anguish_client/providers/settings_provider.dart';
+import 'package:ancient_anguish_client/providers/social_panel_provider.dart';
+import 'package:ancient_anguish_client/ui/widgets/social/social_windows_overlay.dart';
 import 'package:ancient_anguish_client/providers/local_features_provider.dart';
 import 'package:ancient_anguish_client/ui/widgets/hunt/auto_hunt_window.dart';
 import 'package:flutter/material.dart';
@@ -54,5 +58,44 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pump();
     expect(find.text('Auto Hunt'), findsNothing);
+  });
+
+  testWidgets('docks into the Social Windows pane and pops back out',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final c = ProviderContainer(overrides: [
+      localFeaturesAvailableProvider.overrideWith((ref) async => true),
+    ]);
+    addTearDown(c.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: const MaterialApp(
+        home: Scaffold(body: Stack(children: [
+          Positioned.fill(child: SocialWindowsOverlay()),
+          Positioned.fill(child: AutoHuntWindowOverlay()),
+        ])),
+      ),
+    ));
+    await tester.pump();
+    c.read(socialPanelProvider.notifier).hideAllForDemo();
+    c.read(autoHuntWindowProvider.notifier).open();
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Dock into Social Windows'));
+    await tester.pumpAndSettle();
+    expect(c.read(settingsProvider).autoHuntDocked, isTrue);
+    expect(c.read(socialPanelProvider).activeTab,
+        SocialWindowsState.autoHuntTab);
+    expect(find.text('🧭 Auto Hunt'), findsOneWidget);
+    expect(find.text('Targets'), findsOneWidget); // the tab only, no float
+
+    await tester.tap(find.text('Pop out'));
+    await tester.pumpAndSettle();
+    expect(c.read(settingsProvider).autoHuntDocked, isFalse);
+    expect(find.text('🧭 Auto Hunt'), findsNothing);
+    expect(find.text('Targets'), findsOneWidget);
+    expect(find.text('Pop out'), findsNothing);
   });
 }

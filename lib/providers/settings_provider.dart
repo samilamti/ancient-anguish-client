@@ -55,6 +55,7 @@ class AppSettings {
   final List<String> kataStartSlots; // Katas: Start of Battle, run once
   final List<String> kataEndSlots; // Katas: End of Battle, run once
   final bool kataDocked; // Katas window lives as a tab in the Social Windows pane
+  final bool autoHuntDocked; // Auto Hunt window lives as a tab in the Social Windows pane
 
   /// Auto Hunt's starting avoid list.
   static const List<String> defaultAutoHuntAvoid = ['hill giant'];
@@ -121,6 +122,7 @@ class AppSettings {
     this.kataStartSlots = emptyKataOnce,
     this.kataEndSlots = emptyKataOnce,
     this.kataDocked = false,
+    this.autoHuntDocked = false,
   });
 
   /// Number of Battle slots (one action per second of a fight).
@@ -179,6 +181,7 @@ class AppSettings {
     List<String>? kataStartSlots,
     List<String>? kataEndSlots,
     bool? kataDocked,
+    bool? autoHuntDocked,
   }) {
     return AppSettings(
       fontSize: fontSize ?? this.fontSize,
@@ -226,6 +229,7 @@ class AppSettings {
       kataStartSlots: kataStartSlots ?? this.kataStartSlots,
       kataEndSlots: kataEndSlots ?? this.kataEndSlots,
       kataDocked: kataDocked ?? this.kataDocked,
+      autoHuntDocked: autoHuntDocked ?? this.autoHuntDocked,
     );
   }
 
@@ -272,6 +276,7 @@ class AppSettings {
         'kataStartSlots': kataStartSlots,
         'kataEndSlots': kataEndSlots,
         'kataDocked': kataDocked,
+        'autoHuntDocked': autoHuntDocked,
       };
 
   /// Deserializes settings from JSON, with defaults for missing fields.
@@ -346,6 +351,7 @@ class AppSettings {
       kataStartSlots: _kataFromJson(json['kataStartSlots'], kataOnceSlotCount),
       kataEndSlots: _kataFromJson(json['kataEndSlots'], kataOnceSlotCount),
       kataDocked: json['kataDocked'] as bool? ?? false,
+      autoHuntDocked: json['autoHuntDocked'] as bool? ?? false,
     );
   }
 
@@ -660,6 +666,13 @@ class SettingsNotifier extends Notifier<AppSettings> {
       KataSection.battle => state.copyWith(kataSlots: slots),
       KataSection.end => state.copyWith(kataEndSlots: slots),
     };
+    _saveSettings();
+  }
+
+  /// Whether the Auto Hunt window lives as a tab in the Social Windows pane.
+  void setAutoHuntDocked(bool docked) {
+    if (state.autoHuntDocked == docked) return;
+    state = state.copyWith(autoHuntDocked: docked);
     _saveSettings();
   }
 

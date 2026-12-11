@@ -4,6 +4,8 @@ import 'dart:ui' show Offset;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/social_panel_state.dart';
+
 import '../services/hunt/auto_hunt_engine.dart';
 import 'alias_provider.dart';
 import 'battle_provider.dart';
@@ -11,6 +13,7 @@ import 'connection_provider.dart';
 import 'local_features_provider.dart';
 import 'notification_provider.dart';
 import 'settings_provider.dart';
+import 'social_panel_provider.dart';
 
 /// What the Auto Hunt toggle and its settings screen show.
 class AutoHuntState {
@@ -141,7 +144,9 @@ class AutoHuntNotifier extends Notifier<AutoHuntState> {
 }
 
 /// The floating Auto Hunt window: open or not, and where it was dragged.
-/// Session only; a relaunch starts closed at the default spot.
+/// Session only; a relaunch starts closed at the default spot. Whether it is
+/// docked into the Social Windows pane is a saved setting instead
+/// ([AppSettings.autoHuntDocked]).
 class AutoHuntWindowState {
   const AutoHuntWindowState({this.open = false, this.position = defaultPosition});
 
@@ -159,8 +164,36 @@ class AutoHuntWindowNotifier extends Notifier<AutoHuntWindowState> {
   @override
   AutoHuntWindowState build() => const AutoHuntWindowState();
 
-  void open() =>
-      state = AutoHuntWindowState(open: true, position: state.position);
+  /// Brings Auto Hunt into view. When docked it also selects the Auto Hunt
+  /// tab of the Social Windows pane; the overlay still shows the floating
+  /// window wherever that pane can't (Social Windows off, a phone-width
+  /// screen), so the settings are always reachable.
+  void open() {
+    state = AutoHuntWindowState(open: true, position: state.position);
+    final settings = ref.read(settingsProvider);
+    if (settings.autoHuntDocked && settings.socialWindowsEnabled) {
+      ref
+          .read(socialPanelProvider.notifier)
+          .showTab(SocialWindowsState.autoHuntTab);
+    }
+  }
+
+  /// Moves Auto Hunt into the Social Windows pane as a tab.
+  void dock() {
+    ref.read(settingsProvider.notifier).setAutoHuntDocked(true);
+    open();
+  }
+
+  /// Takes Auto Hunt back out of the Social Windows pane into the floating
+  /// window.
+  void undock() {
+    ref.read(settingsProvider.notifier).setAutoHuntDocked(false);
+    if (ref.read(socialPanelProvider).activeTab ==
+        SocialWindowsState.autoHuntTab) {
+      ref.read(socialPanelProvider.notifier).setActiveTab(0);
+    }
+    state = AutoHuntWindowState(open: true, position: state.position);
+  }
 
   /// Closing the window while hunting also stops the hunt: the settings are
   /// meant to be on screen whenever it runs.

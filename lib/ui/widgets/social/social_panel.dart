@@ -5,6 +5,7 @@ import '../../../models/achievement.dart';
 import '../../../models/social_panel_state.dart';
 import '../../../models/timestamp_mode.dart';
 import '../../../providers/achievements_provider.dart';
+import '../../../providers/auto_hunt_provider.dart';
 import '../../../providers/kata_provider.dart';
 import '../../../providers/local_features_provider.dart';
 import '../../../providers/notes_content_provider.dart';
@@ -12,6 +13,7 @@ import '../../../providers/settings_provider.dart';
 import '../../../providers/social_input_focus_provider.dart';
 import '../../../providers/social_message_provider.dart';
 import '../../../providers/social_panel_provider.dart';
+import '../hunt/auto_hunt_window.dart';
 import '../kata/kata_window.dart';
 import 'panel_title_bar.dart';
 import 'social_input_bar.dart';
@@ -290,8 +292,14 @@ class _SocialPanelState extends ConsumerState<SocialPanel> {
     final tab = panelState.activeTab;
     if (tab == 4 && !ref.read(settingsProvider).achievementsEnabled) return 0;
     if (tab == SocialWindowsState.kataTab && !_katasDocked()) return 0;
-    return tab.clamp(0, SocialWindowsState.kataTab);
+    if (tab == SocialWindowsState.autoHuntTab && !_autoHuntDocked()) return 0;
+    return tab.clamp(0, SocialWindowsState.autoHuntTab);
   }
+
+  /// Auto Hunt is docked into this pane (and local features are present).
+  bool _autoHuntDocked() =>
+      ref.watch(settingsProvider.select((s) => s.autoHuntDocked)) &&
+      (ref.watch(localFeaturesAvailableProvider).value ?? false);
 
   /// Katas are docked into this pane (and the local features marker is
   /// present, without which Katas don't exist at all).
@@ -486,7 +494,9 @@ class _SocialPanelState extends ConsumerState<SocialPanel> {
     TimestampMode timestampMode,
     bool showTimestampToggle,
   ) {
-    final titles = ['Chat', 'Tells', 'Party', 'Notes', 'Achievements', 'Katas'];
+    final titles = [
+      'Chat', 'Tells', 'Party', 'Notes', 'Achievements', 'Katas', 'Auto Hunt',
+    ];
     return PanelTitleBar(
       title: titles[_activeTab(panelState)],
       isDocked: panelState.chatPanel.isDocked,
@@ -571,6 +581,14 @@ class _SocialPanelState extends ConsumerState<SocialPanel> {
                   .read(socialPanelProvider.notifier)
                   .setActiveTab(SocialWindowsState.kataTab),
             ),
+          if (_autoHuntDocked())
+            _TabButton(
+              label: '🧭 Auto Hunt',
+              active: panelState.activeTab == SocialWindowsState.autoHuntTab,
+              onTap: () => ref
+                  .read(socialPanelProvider.notifier)
+                  .setActiveTab(SocialWindowsState.autoHuntTab),
+            ),
         ],
       ),
     );
@@ -597,6 +615,11 @@ class _SocialPanelState extends ConsumerState<SocialPanel> {
       if (tab == SocialWindowsState.kataTab) {
         return KataPanelBody(
           onPopOut: () => ref.read(kataWindowProvider.notifier).undock(),
+        );
+      }
+      if (tab == SocialWindowsState.autoHuntTab) {
+        return AutoHuntPanelBody(
+          onPopOut: () => ref.read(autoHuntWindowProvider.notifier).undock(),
         );
       }
       final idx = tab.clamp(0, 2);

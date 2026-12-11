@@ -43,6 +43,25 @@ void main() {
     expect(e.tick(now: at(2), inCombat: false), isNull);
   });
 
+  test('a corpse is not a target, and the live one still is', () {
+    final e = engine(targets: ['fox']);
+    e.onRoom(room('Meadow (n)', ['The corpse of Fox.', 'Corpse of a fox']),
+        at(0));
+    expect(e.tick(now: at(1), inCombat: false), isNull);
+    expect(e.tick(now: at(6), inCombat: false), 'n');
+
+    final live = engine(targets: ['fox']);
+    live.onRoom(room('Meadow (n)', ['The corpse of Fox.', 'A red fox']), at(0));
+    expect(live.tick(now: at(1), inCombat: false), 'kill fox');
+  });
+
+  test('a corpse on the avoid list does not chase the hunter out', () {
+    final e = engine(targets: ['spider']);
+    e.onRoom(room('Hill (n,s)', ['The corpse of a hill giant.', 'A spider']),
+        at(0));
+    expect(e.tick(now: at(1), inCombat: false), 'kill spider');
+  });
+
   test('ignores a target only mentioned in description prose', () {
     final e = engine();
     e.onRoom(

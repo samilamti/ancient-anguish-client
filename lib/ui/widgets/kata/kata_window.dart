@@ -1,22 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../models/social_panel_state.dart';
 import '../../../providers/kata_provider.dart';
 import '../../../providers/local_features_provider.dart';
 import '../../../providers/settings_provider.dart';
-import '../../../providers/social_panel_provider.dart';
 import '../../../services/kata/kata_engine.dart';
+import '../social/docked_tab.dart';
 import '../social/panel_title_bar.dart';
-
-/// Below this width the Social Windows pane is a fullscreen overlay, so the
-/// Katas can't be docked into it and always float.
-const _mobileWidth = 768.0;
-
-/// Whether the Social Windows pane can hold the Katas tab on this screen.
-bool _paneCanDock(BuildContext context, WidgetRef ref) =>
-    ref.watch(socialWindowsEnabledProvider) &&
-    MediaQuery.of(context).size.width >= _mobileWidth;
 
 /// The floating Katas window, styled like the Social Windows: an on/off
 /// switch and the Start of Battle, Battle and End of Battle slots. The slot
@@ -36,8 +26,8 @@ class KataWindowOverlay extends ConsumerWidget {
     if (!available || !window.open) return const SizedBox.shrink();
 
     final docked = ref.watch(settingsProvider.select((s) => s.kataDocked));
-    final canDock = _paneCanDock(context, ref);
-    if (docked && canDock && _paneShowsKatas(ref.watch(socialPanelProvider))) {
+    final canDock = DockedTab.paneCanDock(context, ref);
+    if (docked && DockedTab.showsInPane(context, ref)) {
       return const SizedBox.shrink();
     }
 
@@ -86,14 +76,6 @@ class KataWindowOverlay extends ConsumerWidget {
       ),
     ]);
   }
-
-  /// The combined pane is on screen, so its Katas tab is reachable.
-  static bool _paneShowsKatas(SocialWindowsState s) =>
-      s.tabMode == PanelTabMode.tabbed &&
-      s.chatPanel.visible &&
-      s.tellsPanel.visible &&
-      s.partyPanel.visible &&
-      s.notesPanel.visible;
 }
 
 /// The Katas' switch and slots, shared by the floating window and the Katas

@@ -5,6 +5,7 @@ import '../../../providers/auto_hunt_provider.dart';
 import '../../../providers/local_features_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/hunt/auto_hunt_engine.dart';
+import '../social/docked_tab.dart';
 import '../social/panel_title_bar.dart';
 
 /// The floating Auto Hunt window, styled like the Social Windows: what to
@@ -23,6 +24,14 @@ class AutoHuntWindowOverlay extends ConsumerWidget {
     final window = ref.watch(autoHuntWindowProvider);
     if (!available || !window.open) return const SizedBox.shrink();
 
+    final docked =
+        ref.watch(settingsProvider.select((s) => s.autoHuntDocked));
+    final canDock = DockedTab.paneCanDock(context, ref);
+    if (docked && DockedTab.showsInPane(context, ref)) {
+      return const SizedBox.shrink();
+    }
+    final notifier = ref.read(autoHuntWindowProvider.notifier);
+
     final size = MediaQuery.of(context).size;
     final w = width.clamp(200.0, size.width - 16).toDouble();
     // Keep the title bar reachable however far it was dragged.
@@ -38,15 +47,44 @@ class AutoHuntWindowOverlay extends ConsumerWidget {
           constraints: BoxConstraints(
             maxHeight: maxHeight.clamp(120.0, size.height - top).toDouble(),
           ),
-          child: const _AutoHuntPanel(),
+          child: Material(
+            elevation: 8,
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PanelTitleBar(
+                  title: 'Auto Hunt',
+                  isDocked: docked,
+                  isTabbed: false,
+                  onClose: notifier.close,
+                  onDock: canDock ? notifier.dock : null,
+                  dockTooltip: 'Dock into Social Windows',
+                  onUndock: notifier.undock,
+                  onPanStart: (_) {},
+                  onPanUpdate: (d) => notifier.moveBy(d.delta),
+                  onPanEnd: (_) {},
+                ),
+                const Flexible(child: AutoHuntPanelBody()),
+              ],
+            ),
+          ),
         ),
       ),
     ]);
   }
 }
 
-class _AutoHuntPanel extends ConsumerWidget {
-  const _AutoHuntPanel();
+/// Auto Hunt's switch, lists and pace, shared by the floating window and
+/// the Auto Hunt tab of the Social Windows pane. [onPopOut] adds a button
+/// that takes it back out of the pane.
+class AutoHuntPanelBody extends ConsumerWidget {
+  const AutoHuntPanelBody({super.key, this.onPopOut});
+
+  final VoidCallback? onPopOut;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,28 +96,8 @@ class _AutoHuntPanel extends ConsumerWidget {
     final step =
         ref.watch(settingsProvider.select((s) => s.autoHuntStepSeconds));
     final settings = ref.read(settingsProvider.notifier);
-    final window = ref.read(autoHuntWindowProvider.notifier);
 
-    return Material(
-      elevation: 8,
-      color: theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(8),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PanelTitleBar(
-            title: 'Auto Hunt',
-            isDocked: false,
-            isTabbed: false,
-            onClose: window.close,
-            onPanStart: (_) {},
-            onPanUpdate: (d) => window.moveBy(d.delta),
-            onPanEnd: (_) {},
-          ),
-          Flexible(
-            child: ListView(
+    return ListView(
               shrinkWrap: true,
               padding: const EdgeInsets.only(bottom: 8),
               children: [
@@ -97,6 +115,18 @@ class _AutoHuntPanel extends ConsumerWidget {
                   onChanged: (_) =>
                       ref.read(autoHuntProvider.notifier).toggle(),
                 ),
+                if (onPopOut != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: TextButton.icon(
+                        onPressed: onPopOut,
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: const Text('Pop out'),
+                      ),
+                    ),
+                  ),
                 _PhraseList(
                   title: 'Targets',
                   hint: 'e.g. spider',
@@ -135,10 +165,6 @@ class _AutoHuntPanel extends ConsumerWidget {
                   ]),
                 ),
               ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

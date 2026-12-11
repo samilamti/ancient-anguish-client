@@ -51,10 +51,13 @@ class SocialWindowsState {
   final SocialPanelState partyPanel;
   final SocialPanelState notesPanel;
   final PanelTabMode tabMode;
-  final int activeTab; // 0=chat, 1=tells, 2=party, 3=notes, 4=achievements, 5=katas (when tabbed)
+  final int activeTab; // 0=chat, 1=tells, 2=party, 3=notes, 4=achievements, 5=katas, 6=auto hunt (when tabbed)
 
   /// The Katas tab, shown while Katas are docked into the pane.
   static const int kataTab = 5;
+
+  /// The Auto Hunt tab, shown while Auto Hunt is docked into the pane.
+  static const int autoHuntTab = 6;
   final bool chatHasUnread;
   final bool tellsHasUnread;
   final bool partyHasUnread;
